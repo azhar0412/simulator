@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>OSH Crane Simulator - Certification Version</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        body { margin:0; overflow:hidden; background:#1a1a1a; font-family: 'Segoe UI', Arial, sans-serif; touch-action: none; }
+        #ui-layer { position:fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; color:white; }
+        .interactive { pointer-events:auto; }
+        
+        /* Header Menu */
+        #setup-header { 
+            position:absolute; top:0; left:0; width:100%;
+            background:rgba(0,0,0,0.95); padding:10px; display:flex; 
+            justify-content: space-around; align-items: center;
+            border-bottom: 3px solid #ffcc00; pointer-events:auto; z-index: 100;
+        }
+
+        .btn-small { background:#444; color:white; border:1px solid #ffcc00; padding:10px; font-size: 11px; font-weight:bold; cursor:pointer; border-radius:4px; }
+        .btn-small.selected { background:#4CAF50; color:white; }
+        .btn-start { background:#ffcc00; color:black; padding:10px 25px; font-weight:bold; border:none; border-radius:4px; cursor:pointer; }
+
+        /* Emergency Stop */
+        #e-stop { 
+            position: fixed; top: 75px; right: 20px; width: 65px; height: 65px; 
+            background: #cc0000; border: 4px solid white; border-radius: 50%; 
+            color: white; font-weight: bold; font-size: 9px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            pointer-events: auto; z-index: 101;
+        }
+
+        /* D-Pad Buttons */
+        .control-panel { position: fixed; bottom: 20px; pointer-events: auto; display: grid; gap: 15px; }
+        #panel-left { left: 20px; }
+        #panel-right { right: 20px; grid-template-areas: ". up ." "left down right"; }
+
+        .ctrl-btn { 
+            width: 75px; height: 75px; background: rgba(255, 204, 0, 0.9); 
+            border: 2px solid white; border-radius: 12px; color: black; 
+            font-size: 28px; font-weight: bold; display: flex; 
+            align-items: center; justify-content: center; user-select: none;
+        }
+
+        /* HUD & Messages */
+        #hud { position:fixed; top:75px; left:20px; background:rgba(0,0,0,0.8); padding:12px; border-radius:5px; border-left: 5px solid #ffcc00; }
+        #msg-box { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); padding:25px; background:rgba(255,0,0,0.95); color:white; border-radius:10px; display:none; text-align:center; font-weight:bold; z-index: 200; border: 2px solid white; }
+        
+        /* Level Finish Screen */
+        #result-screen { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.98); padding:40px; border-radius:20px; text-align:center; border: 4px solid #ffcc00; width: 80%; pointer-events:auto; display:none; z-index: 300; }
+
+        /* Certificate Styles */
+        #certificate { 
+            position:fixed; top:0; left:0; width:100%; height:100%; 
+            background:white; color:black; display:none; flex-direction:column; 
+            align-items:center; justify-content:center; text-align:center;
+            border: 20px solid #ffcc00; pointer-events:auto; z-index: 500;
+        }
+    </style>
+</head>
+<body>
+
+<div id="ui-layer">
+    <div id="setup-header">
+        <input type="text" id="playerName" style="padding:10px; border-radius:4px; width:130px" class="interactive" placeholder="Nama Penuh">
+        <button class="btn-small" id="btn-helmet" onclick="togglePPE('helmet')">HELMET</button>
+        <button class="btn-small" id="btn-vest" onclick="togglePPE('vest')">VEST</button>
+        <button class="btn-small" id="btn-shoes" onclick="togglePPE('shoes')">SHOES</button>
+        <button class="btn-start interactive" onclick="startSim()">MULA TUGASAN</button>
+    </div>
+
+    <div id="e-stop" class="interactive" onclick="toggleEmergency()">E-STOP</div>
+
+    <div id="hud">
+        TAHAP: <span id="lvl-txt">1</span> / 3<br>
+        STATUS: <span id="st-txt" style="color:#ffcc00">PRE-CHECK</span>
+    </div>
+
+    <div id="msg-box">KEMALANGAN! <br> MULA SEMULA...</div>
+
+    <div id="panel-left" class="control-panel">
+        <div class="ctrl-btn" onmousedown="setMove('bridge', 1)" onmouseup="stopMove('bridge')" ontouchstart="setMove('bridge', 1)" ontouchend="stopMove('bridge')">▲</div>
+        <div class="ctrl-btn" onmousedown="setMove('bridge', -1)" onmouseup="stopMove('bridge')" ontouchstart="setMove('bridge', -1)" ontouchend="stopMove('bridge')">▼</div>
+    </div>
+
+    <div id="panel-right" class="control-panel">
+        <div class="ctrl-btn" style="grid-area: up;" onmousedown="setMove('hoist', 1)" onmouseup="stopMove('hoist')" ontouchstart="setMove('hoist', 1)" ontouchend="stopMove('hoist')">H▲</div>
+        <div class="ctrl-btn" style="grid-area: down;" onmousedown="setMove('hoist', -1)" onmouseup="stopMove('hoist')" ontouchstart="setMove('hoist', -1)" ontouchend="stopMove('hoist')">H▼</div>
+        <div class="ctrl-btn" style="grid-area: left;" onmousedown="setMove('trolley', -1)" onmouseup="stopMove('trolley')" ontouchstart="setMove('trolley', -1)" ontouchend="stopMove('trolley')">◀</div>
+        <div class="ctrl-btn" style="grid-area: right;" onmousedown="setMove('trolley', 1)" onmouseup="stopMove('trolley')" ontouchstart="setMove('trolley', 1)" ontouchend="stopMove('trolley')">▶</div>
+    </div>
+
+    <div id="result-screen">
+        <h1 style="color:#ffcc00">TAHAP SELESAI!</h1>
+        <p id="resLevelInfo" style="color:white; font-size: 18px;"></p>
+        <button id="nextBtn" class="btn-start interactive" style="width:100%" onclick="nextLevel()">KE LEVEL SETERUSNYA</button>
+    </div>
+
+    <div id="certificate">
+        <h1 style="font-size: 50px; margin: 0;">SIJIL TAMAT LATIHAN</h1>
+        <p style="font-size: 20px;">Dianugerahkan Kepada:</p>
+        <h2 id="certName" style="font-size: 40px; border-bottom: 2px solid black; padding: 10px;">-</h2>
+        <p style="font-size: 18px;">Kerana telah berjaya menamatkan</p>
+        <h3>SIMULATOR KREN OVERHEAD (PRO LEVEL)</h3>
+        <p>Tarikh: <span id="certDate"></span></p>
+        <div style="margin-top: 30px; border-top: 1px solid #ccc; padding-top: 10px;">
+            <strong>STATUS: KOMPETEN (PRO)</strong>
+        </div>
+        <button class="btn-start interactive" style="margin-top: 40px;" onclick="location.reload()">RESTART</button>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+let scene, camera, renderer, bridge, trolley, hoist, hook, loadObj, operatorGroup;
+let ppeVisuals = { helmet: null, vest: null, shoes: [] };
+let ppeState = { helmet: false, vest: false, shoes: false };
+let isRunning = false, isEmergency = false, currentLevel = 1;
+let moveState = { bridge: 0, trolley: 0, hoist: 0 };
+let obstacles = [];
+
+function init() {
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111111);
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+    camera.position.set(22, 16, 22);
+    camera.lookAt(0, 3, 0);
+
+    renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const light = new THREE.DirectionalLight(0xffffff, 0.6);
+    light.position.set(10, 20, 10);
+    scene.add(light);
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({color:0x222222}));
+    floor.rotation.x = -Math.PI/2;
+    scene.add(floor);
+
+    createZone(-18, 0, "ZON A");
+    createZone(18, 0, "ZON B");
+
+    bridge = new THREE.Mesh(new THREE.BoxGeometry(38, 1, 2), new THREE.MeshStandardMaterial({color:0xffcc00}));
+    bridge.position.y = 12;
+    scene.add(bridge);
+
+    trolley = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, 3), new THREE.MeshStandardMaterial({color:0x111111}));
+    trolley.position.y = -0.5;
+    bridge.add(trolley);
+
+    hoist = new THREE.Group();
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 12), new THREE.MeshStandardMaterial({color:0xaaaaaa}));
+    rope.position.y = -6;
+    hoist.add(rope);
+    hook = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.08, 8, 16, Math.PI), new THREE.MeshStandardMaterial({color:0x555555}));
+    hook.rotation.x = Math.PI; hook.position.y = -12;
+    hoist.add(hook);
+    trolley.add(hoist);
+    hoist.position.y = 8;
+
+    loadObj = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 2.5), new THREE.MeshStandardMaterial({color:0x0077ff}));
+    loadObj.position.set(-18, 1.25, 0);
+    scene.add(loadObj);
+
+    createOperator();
+    animate();
+}
+
+function createZone(x, z, txt) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(7, 0.1, 7), new THREE.MeshBasicMaterial({color: 0xffcc00, wireframe: true}));
+    box.position.set(x, 0.05, z);
+    scene.add(box);
+}
+
+function createOperator() {
+    operatorGroup = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.5), new THREE.MeshStandardMaterial({color:0x0000ff}));
+    body.position.y = 0.75;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.25), new THREE.MeshStandardMaterial({color:0xffdbac}));
+    head.position.y = 1.6;
+
+    ppeVisuals.helmet = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshStandardMaterial({color:0xffff00}));
+    ppeVisuals.helmet.position.y = 1.7; ppeVisuals.helmet.visible = false;
+    ppeVisuals.vest = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.9, 0.45), new THREE.MeshStandardMaterial({color:0xff6600, transparent:true, opacity:0.8}));
+    ppeVisuals.vest.position.y = 0.9; ppeVisuals.vest.visible = false;
+    const sL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.3), new THREE.MeshStandardMaterial({color:0x111111}));
+    const sR = sL.clone(); sL.position.set(-0.15, 0.05, 0); sR.position.set(0.15, 0.05, 0);
+    ppeVisuals.shoes = [sL, sR]; sL.visible = sR.visible = false;
+
+    operatorGroup.add(body, head, ppeVisuals.helmet, ppeVisuals.vest, sL, sR);
+    operatorGroup.position.set(-10, 0, 10);
+    scene.add(operatorGroup);
+}
+
+function togglePPE(type) {
+    ppeState[type] = !ppeState[type];
+    document.getElementById('btn-'+type).classList.toggle('selected');
+    if(type === 'helmet') ppeVisuals.helmet.visible = ppeState.helmet;
+    if(type === 'vest') ppeVisuals.vest.visible = ppeState.vest;
+    if(type === 'shoes') ppeVisuals.shoes.forEach(s => s.visible = ppeState.shoes);
+}
+
+function toggleEmergency() {
+    isEmergency = !isEmergency;
+    document.getElementById('st-txt').innerText = isEmergency ? "EMERGENCY" : "OPERASI AKTIF";
+    document.getElementById('st-txt').style.color = isEmergency ? "red" : "lime";
+}
+
+function setMove(axis, val) { if(!isEmergency && isRunning) moveState[axis] = val; }
+function stopMove(axis) { moveState[axis] = 0; }
+
+function startSim() {
+    const name = document.getElementById('playerName').value;
+    if(!name) return alert("Sila Masukkan Nama!");
+    if(!ppeState.helmet || !ppeState.vest || !ppeState.shoes) return alert("SOP: PPE Tidak Lengkap!");
+    document.getElementById('setup-header').style.display = 'none';
+    document.getElementById('st-txt').innerText = "OPERASI AKTIF";
+    document.getElementById('st-txt').style.color = "lime";
+    isRunning = true;
+    setupLevel();
+}
+
+function setupLevel() {
+    obstacles.forEach(o => scene.remove(o));
+    obstacles = [];
+    resetPositions();
+    if(currentLevel === 2) addObstacle(0, 4, 0, 8);
+    else if(currentLevel === 3) { addObstacle(-6, 2, 0, 4); addObstacle(6, 5, 0, 10); }
+}
+
+function addObstacle(x, y, z, h) {
+    const obs = new THREE.Mesh(new THREE.BoxGeometry(5, h, 6), new THREE.MeshStandardMaterial({color: 0xcc0000}));
+    obs.position.set(x, h/2, z);
+    scene.add(obs); obstacles.push(obs);
+}
+
+function resetPositions() {
+    bridge.position.z = 0; trolley.position.x = 0; hoist.position.y = 8;
+    loadObj.position.set(-18, 1.25, 0);
+}
+
+function nextLevel() {
+    if(currentLevel < 3) {
+        currentLevel++;
+        document.getElementById('lvl-txt').innerText = currentLevel;
+        document.getElementById('result-screen').style.display = 'none';
+        setupLevel();
+        isRunning = true;
+    } else {
+        showCertificate();
+    }
+}
+
+function showCertificate() {
+    document.getElementById('result-screen').style.display = 'none';
+    document.getElementById('certificate').style.display = 'flex';
+    document.getElementById('certName').innerText = document.getElementById('playerName').value.toUpperCase();
+    document.getElementById('certDate').innerText = new Date().toLocaleDateString();
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    if(isRunning && !isEmergency) {
+        bridge.position.z += moveState.bridge * 0.15;
+        trolley.position.x += moveState.trolley * 0.15;
+        hoist.position.y = Math.max(2.5, Math.min(10, hoist.position.y + moveState.hoist * 0.15));
+
+        const hookPos = new THREE.Vector3(); hook.getWorldPosition(hookPos);
+        if(loadObj.position.distanceTo(hookPos) < 2.5) {
+            loadObj.position.copy(hookPos); loadObj.position.y -= 1.35;
+        }
+
+        obstacles.forEach(obs => {
+            if(loadObj.position.distanceTo(obs.position) < 3.8) {
+                isRunning = false;
+                document.getElementById('msg-box').style.display = 'block';
+                setTimeout(() => { document.getElementById('msg-box').style.display = 'none'; resetPositions(); isRunning = true; }, 1500);
+            }
+        });
+
+        if(loadObj.position.x > 15 && loadObj.position.y < 1.4) {
+            isRunning = false;
+            document.getElementById('result-screen').style.display = 'block';
+            document.getElementById('resLevelInfo').innerText = "Tahap " + currentLevel + " Selesai!";
+        }
+    }
+    renderer.render(scene, camera);
+}
+init();
+</script>
+</body>
+</html>
